@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chuyến Xe Tuần Lộc - Mini Game Giáng Sinh</title>
+    <!-- Tải Tailwind CSS và Font chữ Giáng Sinh -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050b1a;
+            font-family: 'Quicksand', sans-serif;
+            color: #ffffff;
+        }
+
+        .font-xmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Hiệu ứng kính mờ sang trọng cho các bảng điều khiển */
+        .glass-panel {
+            background: rgba(11, 24, 52, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(110, 231, 183, 0.28);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(52, 211, 153, 0.12);
+        }
+
+        /* Nút bấm Giáng Sinh nổi bật */
+        .xmas-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+            border: 2px solid #fca5a5;
+            box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .xmas-btn:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 26px rgba(239, 68, 68, 0.65);
+            background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+        }
+
+        .xmas-btn:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .xmas-btn:disabled {
+            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+            border-color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: 0.75;
+        }
+
+        .emerald-btn {
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+            border: 2px solid #6ee7b7;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .emerald-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.6);
+        }
+
+        /* Thanh cuộn bảng xếp hạng & nhật ký */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(52, 211, 153, 0.45);
+            border-radius: 10px;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas chính hiển thị toàn bộ thế giới Giáng Sinh & Cực Quang -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Thẻ Audio phát nhạc nền tùy chỉnh -->
+    <audio id="bgMusicPlayer" loop preload="auto"></audio>
+
+    <!-- Thanh HUD phía trên (Điểm số & Nút chức năng) -->
+    <div class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-center justify-between pointer-events-none">
+        <!-- Hiển thị thông tin người chơi & điểm trong trận -->
+        <div id="hudScoreBox" class="hidden glass-panel rounded-2xl px-4 py-2 flex items-center gap-4 pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🎅</span>
+                <div>
+                    <div id="hudPlayerName" class="text-xs text-emerald-300 font-bold uppercase tracking-wider">Người chơi</div>
+                    <div class="text-lg sm:text-xl font-bold text-amber-300 leading-tight">
+                        <span id="hudScore">0</span> <span class="text-xs font-normal text-slate-300">điểm</span>
+                    </div>
+                </div>
+            </div>
+            <div class="h-7 w-px bg-slate-600/60"></div>
+            <div class="text-center">
+                <div class="text-[10px] text-slate-300 uppercase">Combo</div>
+                <div id="hudCombo" class="text-sm sm:text-base font-bold text-pink-400">x1</div>
+            </div>
+        </div>
+
+        <div class="flex-1"></div>
+
+        <!-- Cụm nút Nhật ký, Bảng xếp hạng và Âm thanh -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btnAccountLogs" onclick="toggleAccountLogsModal(true)" class="glass-panel hover:bg-slate-800/80 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-bold text-emerald-300 transition">
+                <span>📜</span>
+                <span class="hidden sm:inline">Nhật Ký</span>
+            </button>
+
+            <button id="btnQuickLeaderboard" onclick="toggleLeaderboardModal(true)" class="glass-panel hover:bg-slate-800/80 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-bold text-amber-300 transition">
+                <span>🏆</span>
+                <span class="hidden sm:inline">Bảng Vàng</span>
+            </button>
+
+            <button id="btnToggleAudio" onclick="toggleAudio()" title="Bật / Tắt Âm Thanh" class="glass-panel hover:bg-slate-800/80 w-11 h-11 rounded-2xl flex items-center justify-center text-xl transition">
+                <span id="musicIcon">🔊</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 1: ĐĂNG NHẬP / TẠO TÀI KHOẢN -->
+    <div id="screenAuth" class="fixed inset-0 z-30 flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+            <div class="text-5xl mb-2 animate-float">🦌🛷✨</div>
+            <h1 class="font-xmas text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-amber-200 to-rose-300 drop-shadow">
+                Chuyến Xe Tuần Lộc
+            </h1>
+            <p class="text-slate-300 text-sm mt-1 mb-6">
+                Băng qua bầu trời cực quang, thu thập quà Giáng Sinh và ghi danh lên Bảng Vàng!
+            </p>
+
+            <!-- Thông báo lỗi / nhắc nhở nội tuyến -->
+            <div id="authMessage" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200"></div>
+
+            <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">
+                        Tên nhân vật / Tài khoản
+                    </label>
+                    <input id="inputUsername" type="text" maxlength="18" required placeholder="Nhập tên của bạn (VD: TuanLocDo)"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-600/80 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">
+                        Mã PIN bảo vệ (4 số)
+                    </label>
+                    <input id="inputPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Nhập 4 chữ số (VD: 2512)"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-600/80 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 transition tracking-widest">
+                </div>
+
+                <button type="submit" class="w-full xmas-btn py-3.5 rounded-2xl font-bold text-white text-base tracking-wide mt-2">
+                    🎄 VÀO SẢNH GIÁNG SINH
+                </button>
+            </form>
+
+            <div class="mt-5 pt-4 border-t border-slate-700/60 text-xs text-slate-400 flex items-center justify-center gap-2">
+                <span>⚠️</span>
+                <span>Mỗi tài khoản chỉ có <strong class="text-amber-300">1 lượt chơi duy nhất</strong> để tranh hạng!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 2: SẢNH CHỜ & HƯỚNG DẪN CHƠI -->
+    <div id="screenLobby" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-6 sm:p-8 text-center">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-700/70">
+                <div class="flex items-center gap-2.5 text-left">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-xl shadow">
+                        🎅
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Xin chào,</div>
+                        <div id="lobbyUsername" class="font-bold text-base text-emerald-300">Tài khoản</div>
+                    </div>
+                </div>
+                <button onclick="logoutUser()" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-600/60 transition">
+                    Đổi tài khoản
+                </button>
+            </div>
+
+            <h2 class="font-xmas text-3xl sm:text-4xl font-bold text-amber-300 mb-2">
+                Sẵn Sàng Cất Cánh!
+            </h2>
+
+            <!-- Trạng thái lượt chơi -->
+            <div id="lobbyStatusBanner" class="mb-5 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-sm text-emerald-200">
+                ✨ Bạn đang có <strong>1 lượt bay duy nhất</strong>. Hãy tập trung đạt điểm thật cao!
+            </div>
+
+            <!-- Hướng dẫn điều khiển -->
+            <div class="grid grid-cols-3 gap-2.5 mb-6 text-xs">
+                <div class="bg-slate-900/65 p-3 rounded-2xl border border-slate-700/60">
+                    <div class="text-2xl mb-1">👆 / ␣</div>
+                    <div class="font-bold text-white">Chạm / Giữ</div>
+                    <div class="text-slate-400 mt-0.5">Để xe bay lên cao</div>
+                </div>
+                <div class="bg-slate-900/65 p-3 rounded-2xl border border-slate-700/60">
+                    <div class="text-2xl mb-1">🎁 ⭐</div>
+                    <div class="font-bold text-amber-300">Ăn Quà & Sao</div>
+                    <div class="text-slate-400 mt-0.5">+10 đến +50 điểm</div>
+                </div>
+                <div class="bg-slate-900/65 p-3 rounded-2xl border border-slate-700/60">
+                    <div class="text-2xl mb-1">❄️ 🌲</div>
+                    <div class="font-bold text-rose-300">Tránh Cản</div>
+                    <div class="text-slate-400 mt-0.5">Băng nhọn & Cây thông</div>
+                </div>
+            </div>
+
+            <!-- Nút Chơi Ngay -->
+            <button id="btnStartGame" onclick="startGame()" class="w-full xmas-btn py-4 rounded-2xl font-bold text-white text-lg tracking-wide flex items-center justify-center gap-2 mb-3">
+                <span>🚀</span>
+                <span id="btnStartText">CHƠI NGAY (1 LƯỢT DUY NHẤT)</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="toggleLeaderboardModal(true)" class="w-full emerald-btn py-3 rounded-2xl font-bold text-white text-sm tracking-wide flex items-center justify-center gap-2">
+                    <span>🏆</span>
+                    <span>BẢNG XẾP HẠNG</span>
+                </button>
+                <button onclick="toggleAccountLogsModal(true)" class="w-full py-3 rounded-2xl font-bold text-emerald-200 bg-slate-800/90 hover:bg-slate-700 border border-emerald-500/40 text-sm tracking-wide flex items-center justify-center gap-2 transition">
+                    <span>📜</span>
+                    <span>NHẬT KÝ TÀI KHOẢN</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: KẾT THÚC LƯỢT CHƠI (GAME OVER) -->
+    <div id="screenGameOver" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8 text-center">
+            <div class="text-5xl mb-2">🎄🏁</div>
+            <h2 class="font-xmas text-4xl font-bold text-rose-300">Hoàn Thành Chuyến Bay!</h2>
+            <p class="text-slate-300 text-sm mt-1">
+                Lượt chơi duy nhất của tài khoản <strong id="endPlayerName" class="text-emerald-300">Bạn</strong> đã được ghi nhận.
+            </p>
+
+            <div class="my-5 p-5 rounded-2xl bg-slate-900/75 border border-amber-400/40">
+                <div class="text-xs uppercase tracking-widest text-slate-400 mb-1">Tổng điểm đạt được</div>
+                <div id="endFinalScore" class="text-5xl font-bold text-amber-300 drop-shadow">0</div>
+                <div id="endRankBadge" class="inline-block mt-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                    Hạng #1 trên Bảng Vàng
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button onclick="toggleLeaderboardModal(true)" class="w-full emerald-btn py-3.5 rounded-2xl font-bold text-white text-base flex items-center justify-center gap-2">
+                    <span>🏆</span>
+                    <span>XEM BẢNG XẾP HẠNG</span>
+                </button>
+                <button onclick="toggleAccountLogsModal(true)" class="w-full py-3 rounded-2xl font-semibold text-emerald-200 bg-slate-800/80 hover:bg-slate-700/80 border border-emerald-500/40 text-sm transition">
+                    📜 Xem nhật ký tài khoản
+                </button>
+                <button onclick="openLobby()" class="w-full py-3 rounded-2xl font-semibold text-slate-300 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/60 text-sm transition">
+                    Quay về Sảnh chính
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NHẬT KÝ THEO TÀI KHOẢN -->
+    <div id="modalAccountLogs" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-6 sm:p-7 flex flex-col max-h-[86vh]">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">📜</span>
+                    <div>
+                        <h3 class="font-xmas text-2xl sm:text-3xl font-bold text-emerald-300 leading-none">Nhật Ký Tài Khoản</h3>
+                        <p id="logsAccountSubtitle" class="text-xs text-slate-400 mt-0.5">Lịch sử chơi của tài khoản</p>
+                    </div>
+                </div>
+                <button onclick="toggleAccountLogsModal(false)" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-500/80 text-white flex items-center justify-center font-bold transition">
+                    ✕
+                </button>
+            </div>
+
+            <div id="accountLogsList" class="my-4 flex-1 overflow-y-auto custom-scroll space-y-2 pr-1">
+                <!-- Danh sách nhật ký của tài khoản được render bằng JS -->
+            </div>
+
+            <div class="pt-3 border-t border-slate-700/70 flex items-center justify-between gap-2 text-xs text-slate-400">
+                <button id="btnClearAccountLogs" onclick="handleClearCurrentAccountLogs()" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/40 font-semibold transition">
+                    Xóa nhật ký tài khoản này
+                </button>
+                <button onclick="toggleAccountLogsModal(false)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL BẢNG XẾP HẠNG -->
+    <div id="modalLeaderboard" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-6 sm:p-7 flex flex-col max-h-[86vh]">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🏆</span>
+                    <div>
+                        <h3 class="font-xmas text-2xl sm:text-3xl font-bold text-amber-300 leading-none">Bảng Vàng Noel</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Xếp hạng thành tích 1 lượt chơi duy nhất</p>
+                    </div>
+                </div>
+                <button onclick="toggleLeaderboardModal(false)" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-500/80 text-white flex items-center justify-center font-bold transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Danh sách người chơi -->
+            <div id="leaderboardList" class="my-4 flex-1 overflow-y-auto custom-scroll space-y-2 pr-1">
+                <!-- Dữ liệu được render bằng JavaScript -->
+            </div>
+
+            <div class="pt-3 border-t border-slate-700/70 flex items-center justify-between text-xs text-slate-400">
+                <span>Tổng số tay đua: <strong id="totalPlayersCount" class="text-white">0</strong></span>
+                <button onclick="toggleLeaderboardModal(false)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. CẤU HÌNH NHẠC NỀN TÙY CHỈNH CỦA BẠN
+         * Dán đường link file nhạc (.mp3, .ogg, .wav) vào giữa hai dấu ngoặc kép bên dưới.
+         * Khi người chơi bấm nút "CHƠI NGAY", bản nhạc này sẽ tự động phát từ đầu!
+         * =========================================================================
+         */
+        const CUSTOM_MUSIC_URL = "snaptik.vn_7310806291016846599 (1).mp3"; // <-- DÁN LINK NHẠC MP3 CỦA BẠN VÀO ĐÂY
+
+        // =========================================================================
+        // 2. HỆ THỐNG ÂM THANH & NHẠC NỀN
+        // =========================================================================
+        const bgMusicEl = document.getElementById('bgMusicPlayer');
+        if (CUSTOM_MUSIC_URL && CUSTOM_MUSIC_URL.trim() !== "") {
+            bgMusicEl.src = CUSTOM_MUSIC_URL.trim();
+        }
+
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Phát nhạc nền từ đầu mỗi khi ấn "CHƠI NGAY"
+        function playBackgroundMusic(restart = false) {
+            if (isMuted) return;
+            initAudioContext();
+            if (CUSTOM_MUSIC_URL && CUSTOM_MUSIC_URL.trim() !== "") {
+                if (restart) {
+                    bgMusicEl.currentTime = 0;
+                }
+                bgMusicEl.play().catch((err) => {
+                    console.warn("Trình duyệt chặn tự động phát hoặc link nhạc chưa hợp lệ:", err);
+                });
+            }
+        }
+
+        function stopBackgroundMusic() {
+            bgMusicEl.pause();
+        }
+
+        function toggleAudio() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('musicIcon');
+            if (isMuted) {
+                icon.textContent = '🔇';
+                bgMusicEl.pause();
+            } else {
+                icon.textContent = '🔊';
+                initAudioContext();
+                if (gameState === 'PLAYING' && CUSTOM_MUSIC_URL && CUSTOM_MUSIC_URL.trim() !== "") {
+                    bgMusicEl.play().catch(() => {});
+                }
+            }
+        }
+
+        // Hiệu ứng âm thanh chuông ăn quà bằng Web Audio API
+        function playCollectSound(combo = 1) {
+            if (isMuted) return;
+            initAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const baseFreq = Math.min(1200, 580 + combo * 45);
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
+
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        }
+
+        // Hiệu ứng âm thanh va chạm
+        function playCrashSound() {
+            if (isMuted) return;
+            initAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.35);
+
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        }
+
+        // =========================================================================
+        // 3. QUẢN LÝ TÀI KHOẢN, NHẬT KÝ TÀI KHOẢN & BẢNG XẾP HẠNG CHUNG
+        // =========================================================================
+        const DB_STORAGE_KEY = 'santa_aurora_users_v2';
+        const SESSION_STORAGE_KEY = 'santa_aurora_session_v2';
+        const ACCOUNT_LOGS_STORAGE_KEY = 'santa_aurora_account_logs_v1';
+
+        // Dán URL Firebase Realtime Database vào đây nếu muốn nhiều điện thoại/máy tính thấy bảng xếp hạng của nhau
+        // Ví dụ: "https://chuyen-xe-tuan-loc-default-rtdb.asia-southeast1.firebasedatabase.app"
+        const SHARED_LEADERBOARD_API = "";
+
+        let currentUser = null;
+
+        function getUsersDB() {
+            try {
+                const raw = localStorage.getItem(DB_STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+
+            // Dữ liệu mẫu ban đầu để Bảng Vàng sinh động ngay từ đầu
+            const initialDB = {
+                'bac_cuc_pro': {
+                    key: 'bac_cuc_pro',
+                    displayName: 'Bắc Cực Pro',
+                    pin: '1225',
+                    hasPlayed: true,
+                    score: 480,
+                    playedAt: '24/12'
+                },
+                'tuan_loc_bay': {
+                    key: 'tuan_loc_bay',
+                    displayName: 'Tuần Lộc Đỏ',
+                    pin: '2026',
+                    hasPlayed: true,
+                    score: 340,
+                    playedAt: '24/12'
+                },
+                'tuyet_nhi': {
+                    key: 'tuyet_nhi',
+                    displayName: 'Công Chúa Tuyết',
+                    pin: '0000',
+                    hasPlayed: true,
+                    score: 210,
+                    playedAt: '25/12'
+                }
+            };
+            saveUsersDB(initialDB);
+            return initialDB;
+        }
+
+        function saveUsersDB(db) {
+            try {
+                localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+            } catch (e) {}
+        }
+
+        // --- HỆ THỐNG LƯU NHẬT KÝ CHƠI CỦA TỪNG TÀI KHOẢN ---
+        function getAllAccountLogsMap() {
+            try {
+                const raw = localStorage.getItem(ACCOUNT_LOGS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveAllAccountLogsMap(logsMap) {
+            try {
+                localStorage.setItem(ACCOUNT_LOGS_STORAGE_KEY, JSON.stringify(logsMap));
+            } catch (e) {}
+        }
+
+        function getAccountGameLogs(userKey) {
+            if (!userKey) return [];
+            const logsMap = getAllAccountLogsMap();
+            return Array.isArray(logsMap[userKey]) ? logsMap[userKey] : [];
+        }
+
+        function recordAccountGameLog(userKey, displayName, finalScore, bestCombo, reason = 'Va chạm') {
+            if (!userKey) return null;
+            const logsMap = getAllAccountLogsMap();
+            const userLogs = Array.isArray(logsMap[userKey]) ? logsMap[userKey] : [];
+
+            const entry = {
+                id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                userKey: userKey,
+                displayName: displayName || userKey,
+                score: Math.floor(Number(finalScore) || 0),
+                maxCombo: Number(bestCombo) || 1,
+                reason: reason,
+                playedAt: new Date().toLocaleString('vi-VN')
+            };
+
+            userLogs.unshift(entry);
+            if (userLogs.length > 50) {
+                userLogs.pop();
+            }
+
+            logsMap[userKey] = userLogs;
+            saveAllAccountLogsMap(logsMap);
+            return entry;
+        }
+
+        function clearAccountGameLogs(userKey) {
+            if (!userKey) return;
+            const logsMap = getAllAccountLogsMap();
+            delete logsMap[userKey];
+            saveAllAccountLogsMap(logsMap);
+        }
+
+        function handleClearCurrentAccountLogs() {
+            if (!currentUser) return;
+            clearAccountGameLogs(currentUser.key);
+            renderAccountLogsModal();
+        }
+
+        function renderAccountLogsModal() {
+            const container = document.getElementById('accountLogsList');
+            const subtitle = document.getElementById('logsAccountSubtitle');
+            const btnClear = document.getElementById('btnClearAccountLogs');
+
+            if (!currentUser) {
+                subtitle.textContent = 'Vui lòng đăng nhập tài khoản để xem nhật ký';
+                btnClear.classList.add('hidden');
+                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">Bạn chưa đăng nhập tài khoản nào.</div>`;
+                return;
+            }
+
+            subtitle.textContent = `Lịch sử chơi của tài khoản: ${currentUser.displayName}`;
+            btnClear.classList.remove('hidden');
+
+            const logs = getAccountGameLogs(currentUser.key);
+            if (logs.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">Tài khoản <strong class="text-emerald-300">${escapeHtml(currentUser.displayName)}</strong> chưa có nhật ký lượt chơi nào.</div>`;
+                return;
+            }
+
+            container.innerHTML = logs.map((item, idx) => `
+                <div class="p-3.5 rounded-2xl bg-slate-900/65 border border-slate-700/70 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-emerald-300">
+                            Lượt #${logs.length - idx} • ${escapeHtml(item.reason || 'Kết thúc')}
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">
+                            Thời gian: ${escapeHtml(item.playedAt)} • Combo cao nhất: <strong class="text-pink-300">x${item.maxCombo || 1}</strong>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-bold text-lg text-amber-300">${item.score}</div>
+                        <div class="text-[10px] text-slate-400 uppercase">điểm</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleAccountLogsModal(show) {
+            const modal = document.getElementById('modalAccountLogs');
+            if (!show) {
+                modal.classList.add('hidden');
+                return;
+            }
+            renderAccountLogsModal();
+            modal.classList.remove('hidden');
+        }
+
+        // --- HỆ THỐNG LƯU & ĐỒNG BỘ ĐIỂM LÊN BẢNG XẾP HẠNG CHUNG ---
+        async function saveScoreToSharedLeaderboard(userObj, finalScore) {
+            if (!userObj) return;
+
+            const record = {
+                key: userObj.key,
+                displayName: userObj.displayName,
+                score: Math.floor(Number(finalScore) || 0),
+                hasPlayed: true,
+                playedAt: new Date().toLocaleDateString('vi-VN', {
+                    day: '2-digit',
+                    month: '2-digit'
+                }),
+                updatedAt: Date.now()
+            };
+
+            // 1. Lưu vào bộ nhớ chung trên trình duyệt hiện tại
+            const db = getUsersDB();
+            db[userObj.key] = {
+                ...(db[userObj.key] || {}),
+                ...record
+            };
+            saveUsersDB(db);
+            currentUser = db[userObj.key];
+
+            // 2. Đồng bộ lên Bảng Xếp Hạng Online nếu có cấu hình SHARED_LEADERBOARD_API
+            if (SHARED_LEADERBOARD_API && SHARED_LEADERBOARD_API.trim() !== "") {
+                const baseUrl = SHARED_LEADERBOARD_API.replace(/\/+$/, "");
+                try {
+                    await fetch(`${baseUrl}/leaderboard/${encodeURIComponent(userObj.key)}.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(record)
+                    });
+                } catch (err) {
+                    console.warn("Không thể đồng bộ online, đã lưu cục bộ:", err);
+                }
+            }
+        }
+
+        async function fetchSharedLeaderboard() {
+            const localDB = getUsersDB();
+            const mergedMap = { ...localDB };
+
+            if (SHARED_LEADERBOARD_API && SHARED_LEADERBOARD_API.trim() !== "") {
+                const baseUrl = SHARED_LEADERBOARD_API.replace(/\/+$/, "");
+                try {
+                    const res = await fetch(`${baseUrl}/leaderboard.json`);
+                    if (res.ok) {
+                        const remoteData = await res.json();
+                        if (remoteData && typeof remoteData === 'object') {
+                            Object.keys(remoteData).forEach((k) => {
+                                const item = remoteData[k];
+                                if (item && item.hasPlayed) {
+                                    if (!mergedMap[k] || item.score >= (mergedMap[k].score || 0)) {
+                                        mergedMap[k] = { ...(mergedMap[k] || {}), ...item };
+                                    }
+                                }
+                            });
+                            saveUsersDB(mergedMap);
+                        }
+                    }
+                } catch (err) {
+                    console.warn("Đang hiển thị Bảng Xếp Hạng lưu trên máy:", err);
+                }
+            }
+
+            return Object.values(mergedMap)
+                .filter(u => u && u.hasPlayed)
+                .sort((a, b) => (b.score || 0) - (a.score || 0));
+        }
+
+        function showAuthMessage(msg) {
+            const box = document.getElementById('authMessage');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const rawName = document.getElementById('inputUsername').value.trim();
+            const pin = document.getElementById('inputPin').value.trim();
+
+            if (rawName.length < 2) {
+                showAuthMessage('Tên tài khoản cần ít nhất 2 ký tự!');
+                return;
+            }
+            if (!/^\d{4}$/.test(pin)) {
+                showAuthMessage('Mã PIN phải gồm đúng 4 chữ số!');
+                return;
+            }
+
+            const key = rawName.toLowerCase().replace(/\s+/g, '_');
+            const db = getUsersDB();
+
+            if (db[key]) {
+                // Đăng nhập tài khoản đã có
+                if (db[key].pin && db[key].pin !== pin) {
+                    showAuthMessage('Tài khoản này đã tồn tại nhưng sai Mã PIN!');
+                    return;
+                }
+                currentUser = db[key];
+            } else {
+                // Đăng ký tài khoản mới
+                currentUser = {
+                    key: key,
+                    displayName: rawName,
+                    pin: pin,
+                    hasPlayed: false,
+                    score: 0,
+                    playedAt: null
+                };
+                db[key] = currentUser;
+                saveUsersDB(db);
+            }
+
+            try {
+                localStorage.setItem(SESSION_STORAGE_KEY, key);
+            } catch (err) {}
+
+            document.getElementById('authMessage').classList.add('hidden');
+            openLobby();
+        }
+
+        function logoutUser() {
+            currentUser = null;
+            try {
+                localStorage.removeItem(SESSION_STORAGE_KEY);
+            } catch (e) {}
+            stopBackgroundMusic();
+            gameState = 'AUTH';
+            document.getElementById('hudScoreBox').classList.add('hidden');
+            document.getElementById('screenLobby').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('screenAuth').classList.remove('hidden');
+        }
+
+        function openLobby() {
+            if (!currentUser) return;
+            const db = getUsersDB();
+            if (db[currentUser.key]) {
+                currentUser = db[currentUser.key];
+            }
+
+            gameState = 'LOBBY';
+            document.getElementById('screenAuth').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('hudScoreBox').classList.add('hidden');
+            document.getElementById('screenLobby').classList.remove('hidden');
+
+            document.getElementById('lobbyUsername').textContent = currentUser.displayName;
+
+            const btnStart = document.getElementById('btnStartGame');
+            const btnText = document.getElementById('btnStartText');
+            const banner = document.getElementById('lobbyStatusBanner');
+
+            if (currentUser.hasPlayed) {
+                btnStart.disabled = true;
+                btnText.textContent = `ĐÃ HẾT LƯỢT CHƠI (${currentUser.score} ĐIỂM)`;
+                banner.className = 'mb-5 p-3.5 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-sm text-amber-200';
+                banner.innerHTML = `🔒 Tài khoản này đã sử dụng xong 1 lượt chơi duy nhất với thành tích <strong>${currentUser.score} điểm</strong>.`;
+            } else {
+                btnStart.disabled = false;
+                btnText.textContent = 'CHƠI NGAY (1 LƯỢT DUY NHẤT)';
+                banner.className = 'mb-5 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-sm text-emerald-200';
+                banner.innerHTML = `✨ Bạn đang có <strong>1 lượt bay duy nhất</strong>. Bấm <strong>CHƠI NGAY</strong> để bắt đầu!`;
+            }
+        }
+
+        async function toggleLeaderboardModal(show) {
+            const modal = document.getElementById('modalLeaderboard');
+            if (!show) {
+                modal.classList.add('hidden');
+                return;
+            }
+
+            const container = document.getElementById('leaderboardList');
+            container.innerHTML = `<div class="text-center text-slate-300 py-8 text-sm">⏳ Đang tải Bảng Vàng...</div>`;
+            modal.classList.remove('hidden');
+
+            const list = await fetchSharedLeaderboard();
+            document.getElementById('totalPlayersCount').textContent = list.length;
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">Chưa có tay đua nào hoàn thành chuyến bay. Hãy là người đầu tiên!</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map((item, idx) => {
+                const rank = idx + 1;
+                let medal = `<span class="w-7 text-center font-bold text-slate-400">#${rank}</span>`;
+                let rowStyle = 'bg-slate-900/60 border-slate-700/60';
+
+                if (rank === 1) {
+                    medal = `<span class="w-7 text-center text-xl">🥇</span>`;
+                    rowStyle = 'bg-gradient-to-r from-amber-500/25 to-slate-900/70 border-amber-400/60';
+                } else if (rank === 2) {
+                    medal = `<span class="w-7 text-center text-xl">🥈</span>`;
+                    rowStyle = 'bg-gradient-to-r from-slate-300/20 to-slate-900/70 border-slate-300/50';
+                } else if (rank === 3) {
+                    medal = `<span class="w-7 text-center text-xl">🥉</span>`;
+                    rowStyle = 'bg-gradient-to-r from-orange-500/20 to-slate-900/70 border-orange-400/50';
+                }
+
+                const isMe = currentUser && item.key === currentUser.key;
+                if (isMe) {
+                    rowStyle += ' ring-2 ring-emerald-400';
+                }
+
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-2xl border ${rowStyle}">
+                        <div class="flex items-center gap-3">
+                            ${medal}
+                            <div>
+                                <div class="font-bold text-sm text-white flex items-center gap-1.5">
+                                    <span>${escapeHtml(item.displayName)}</span>
+                                    ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300">Bạn</span>' : ''}
+                                </div>
+                                <div class="text-[11px] text-slate-400">Ngày bay: ${item.playedAt || 'Hôm nay'}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-base text-amber-300">${item.score}</div>
+                            <div class="text-[10px] text-slate-400 uppercase">điểm</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // =========================================================================
+        // 4. ENGINE ĐỒ HỌA CANVAS, CỰC QUANG & XE TUẦN LỘC CHÂN THỰC
+        // =========================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Trạng thái game
+        let gameState = 'AUTH'; // 'AUTH' | 'LOBBY' | 'PLAYING' | 'GAMEOVER'
+        let score = 0;
+        let combo = 1;
+        let maxCombo = 1;
+        let gameSpeed = 5.5;
+        let frameCount = 0;
+        let isPressing = false;
+
+        // Đối tượng Xe Tuần Lộc của người chơi
+        const player = {
+            x: 130,
+            y: height * 0.45,
+            vy: 0,
+            gravity: 0.36,
+            lift: -0.78,
+            maxVy: 8.5,
+            radius: 26,
+            tilt: 0,
+            gallopPhase: 0
+        };
+
+        // Danh sách vật phẩm, chướng ngại vật, hạt tuyết & hiệu ứng
+        let collectibles = [];
+        let obstacles = [];
+        let particles = [];
+        let floatingTexts = [];
+        let stars = [];
+        let snowflakes = [];
+        let bgTrees = [];
+
+        function initEnvironment() {
+            stars = [];
+            for (let i = 0; i < 95; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height * 0.65,
+                    r: Math.random() * 1.8 + 0.5,
+                    twinkle: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 0.03 + 0.01
+                });
+            }
+
+            snowflakes = [];
+            const flakeCount = Math.min(260, Math.max(150, Math.floor((width * height) / 5200)));
+            for (let i = 0; i < flakeCount; i++) {
+                const layer = i % 3;
+                const radius = layer === 0
+                    ? Math.random() * 1.5 + 0.8
+                    : layer === 1
+                        ? Math.random() * 2.4 + 1.6
+                        : Math.random() * 3.6 + 2.5;
+                const fallSpeed = layer === 0
+                    ? Math.random() * 0.9 + 0.6
+                    : layer === 1
+                        ? Math.random() * 1.5 + 1.1
+                        : Math.random() * 2.3 + 1.6;
+                const driftSpeed = layer === 0
+                    ? Math.random() * 0.8 + 0.25
+                    : layer === 1
+                        ? Math.random() * 1.3 + 0.5
+                        : Math.random() * 1.9 + 0.8;
+                const baseAlpha = layer === 0
+                    ? Math.random() * 0.35 + 0.25
+                    : layer === 1
+                        ? Math.random() * 0.4 + 0.45
+                        : Math.random() * 0.3 + 0.68;
+
+                snowflakes.push({
+                    x: Math.random() * (width + 80) - 40,
+                    y: Math.random() * (height + 80) - 40,
+                    r: radius,
+                    vx: -driftSpeed,
+                    vy: fallSpeed,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    swayFreq: Math.random() * 0.025 + 0.01,
+                    swayAmp: layer === 2 ? Math.random() * 0.9 + 0.4 : Math.random() * 0.5 + 0.2,
+                    alpha: baseAlpha,
+                    layer: layer
+                });
+            }
+
+            bgTrees = [];
+            const treeCount = Math.ceil(width / 90) + 3;
+            for (let i = 0; i < treeCount; i++) {
+                bgTrees.push({
+                    x: i * 95 + Math.random() * 30,
+                    scale: 0.65 + Math.random() * 0.55
+                });
+            }
+        }
+        initEnvironment();
+
+        // Điều khiển cảm ứng & bàn phím
+        function setPressState(state) {
+            isPressing = state;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                if (gameState === 'PLAYING') {
+                    e.preventDefault();
+                    setPressState(true);
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                setPressState(false);
+            }
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameState === 'PLAYING') setPressState(true);
+        });
+        window.addEventListener('mouseup', () => setPressState(false));
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                setPressState(true);
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', () => setPressState(false));
+
+        // Bắt đầu lượt chơi duy nhất
+        function startGame() {
+            if (!currentUser) return;
+            const db = getUsersDB();
+            if (db[currentUser.key] && db[currentUser.key].hasPlayed) {
+                openLobby();
+                return;
+            }
+
+            // Phát nhạc nền ngay khi bấm "CHƠI NGAY"
+            playBackgroundMusic(true);
+
+            // Khóa ngay lượt chơi để đảm bảo giới hạn nghiêm ngặt 1 lần chơi
+            if (db[currentUser.key]) {
+                db[currentUser.key].hasPlayed = true;
+                db[currentUser.key].playedAt = new Date().toLocaleDateString('vi-VN', {
+                    day: '2-digit',
+                    month: '2-digit'
+                });
+                saveUsersDB(db);
+                currentUser.hasPlayed = true;
+            }
+
+            // Đặt lại thông số ván chơi
+            score = 0;
+            combo = 1;
+            maxCombo = 1;
+            gameSpeed = width < 600 ? 4.8 : 6.0;
+            frameCount = 0;
+            collectibles = [];
+            obstacles = [];
+            particles = [];
+            floatingTexts = [];
+
+            player.x = Math.min(140, width * 0.22);
+            player.y = height * 0.42;
+            player.vy = 0;
+            player.tilt = 0;
+            isPressing = false;
+
+            document.getElementById('hudPlayerName').textContent = currentUser.displayName;
+            document.getElementById('hudScore').textContent = '0';
+            document.getElementById('hudCombo').textContent = 'x1';
+
+            document.getElementById('screenLobby').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('hudScoreBox').classList.remove('hidden');
+
+            gameState = 'PLAYING';
+        }
+
+        async function endGame(reason = 'Va chạm chướng ngại vật') {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'GAMEOVER';
+            isPressing = false;
+            playCrashSound();
+            stopBackgroundMusic();
+
+            const finalScore = Math.floor(score);
+
+            // 1. Lưu điểm lên Bảng Xếp Hạng chung & ghi nhật ký của tài khoản
+            if (currentUser) {
+                await saveScoreToSharedLeaderboard(currentUser, finalScore);
+
+                recordAccountGameLog(
+                    currentUser.key,
+                    currentUser.displayName,
+                    finalScore,
+                    maxCombo,
+                    reason
+                );
+            }
+
+            // 2. Lấy Bảng Xếp Hạng mới nhất để hiển thị thứ hạng của tài khoản
+            const leaderboard = await fetchSharedLeaderboard();
+            const rank = currentUser
+                ? leaderboard.findIndex(u => u.key === currentUser.key) + 1
+                : 0;
+
+            document.getElementById('hudScoreBox').classList.add('hidden');
+            document.getElementById('endPlayerName').textContent = currentUser ? currentUser.displayName : 'Bạn';
+            document.getElementById('endFinalScore').textContent = finalScore;
+            document.getElementById('endRankBadge').textContent =
+                rank > 0 ? `Hạng #${rank} / ${leaderboard.length} trên Bảng Vàng` : 'Đã ghi danh Bảng Vàng';
+            document.getElementById('screenGameOver').classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 5. VẼ BẦU TRỜI CỰC QUANG & KHUNG CẢNH GIÁNG SINH SINH ĐỘNG
+        // =========================================================================
+        function drawAuroraBackground(time) {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, '#030816');
+            skyGrad.addColorStop(0.45, '#091936');
+            skyGrad.addColorStop(0.82, '#102a52');
+            skyGrad.addColorStop(1, '#1e3f66');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            const moonX = width * 0.82;
+            const moonY = height * 0.16;
+            const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 95);
+            moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+            moonGlow.addColorStop(0.3, 'rgba(253, 224, 71, 0.25)');
+            moonGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = moonGlow;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, 95, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fefce8';
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, 24, 0, Math.PI * 2);
+            ctx.fill();
+
+            for (let s of stars) {
+                s.twinkle += s.speed;
+                const alpha = 0.35 + Math.sin(s.twinkle) * 0.45;
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            const ribbons = [
+                { yBase: height * 0.22, amp: 38, freq: 0.0032, speed: 0.0012, c1: 'rgba(16, 185, 129, 0.34)', c2: 'rgba(52, 211, 153, 0.0)' },
+                { yBase: height * 0.28, amp: 46, freq: 0.0025, speed: -0.0009, c1: 'rgba(139, 92, 246, 0.26)', c2: 'rgba(236, 72, 153, 0.0)' },
+                { yBase: height * 0.17, amp: 30, freq: 0.0041, speed: 0.0016, c1: 'rgba(34, 211, 238, 0.28)', c2: 'rgba(16, 185, 129, 0.0)' }
+            ];
+
+            ribbons.forEach((rb, idx) => {
+                ctx.beginPath();
+                ctx.moveTo(0, rb.yBase);
+                for (let x = 0; x <= width + 40; x += 28) {
+                    const wave1 = Math.sin(x * rb.freq + time * rb.speed + idx) * rb.amp;
+                    const wave2 = Math.cos(x * rb.freq * 1.7 - time * rb.speed * 1.3) * (rb.amp * 0.45);
+                    ctx.lineTo(x, rb.yBase + wave1 + wave2);
+                }
+                ctx.lineTo(width + 40, rb.yBase - 130);
+                ctx.lineTo(0, rb.yBase - 130);
+                ctx.closePath();
+
+                const grad = ctx.createLinearGradient(0, rb.yBase - 120, 0, rb.yBase + 45);
+                grad.addColorStop(0, rb.c2);
+                grad.addColorStop(0.55, rb.c1);
+                grad.addColorStop(1, rb.c2);
+                ctx.fillStyle = grad;
+                ctx.fill();
+            });
+            ctx.restore();
+
+            const groundY = height - 68;
+            ctx.fillStyle = '#0f2544';
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            for (let x = 0; x <= width + 100; x += 120) {
+                const peakH = 85 + Math.sin(x * 0.008) * 45;
+                ctx.lineTo(x, groundY - peakH);
+            }
+            ctx.lineTo(width + 100, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            const scrollSpeed = gameState === 'PLAYING' ? gameSpeed * 0.35 : 0.8;
+            for (let t of bgTrees) {
+                t.x -= scrollSpeed;
+                if (t.x < -70) t.x = width + 70;
+                drawSnowPineTree(t.x, groundY + 6, t.scale);
+            }
+
+            const snowGroundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+            snowGroundGrad.addColorStop(0, '#e2e8f0');
+            snowGroundGrad.addColorStop(0.35, '#cbd5e1');
+            snowGroundGrad.addColorStop(1, '#94a3b8');
+            ctx.fillStyle = snowGroundGrad;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, groundY, width, 5);
+        }
+
+        function drawSnowPineTree(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = '#3e2723';
+            ctx.fillRect(-5, -18, 10, 18);
+
+            const tiers = [
+                { w: 34, h: 34, y: -16 },
+                { w: 27, h: 30, y: -38 },
+                { w: 20, h: 26, y: -58 }
+            ];
+            tiers.forEach(tier => {
+                ctx.fillStyle = '#064e3b';
+                ctx.beginPath();
+                ctx.moveTo(-tier.w, tier.y);
+                ctx.lineTo(0, tier.y - tier.h);
+                ctx.lineTo(tier.w, tier.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#f1f5f9';
+                ctx.beginPath();
+                ctx.moveTo(-tier.w * 0.42, tier.y - tier.h * 0.58);
+                ctx.lineTo(0, tier.y - tier.h);
+                ctx.lineTo(tier.w * 0.42, tier.y - tier.h * 0.58);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        // =========================================================================
+        // 6. VẼ XE TRƯỢT TUYẾT & TUẦN LỘC CHÂN THỰC, SINH ĐỘNG
+        // =========================================================================
+        function drawRealisticSleighAndReindeer() {
+            player.gallopPhase += gameState === 'PLAYING' ? 0.24 : 0.14;
+            const bobY = Math.sin(player.gallopPhase) * 3.5;
+
+            ctx.save();
+            ctx.translate(player.x, player.y + bobY);
+            ctx.rotate(player.tilt);
+
+            const scale = width < 550 ? 0.78 : 0.95;
+            ctx.scale(scale, scale);
+
+            // --- PHẦN A: CỖ XE TRƯỢT TUYẾT CỔ ĐIỂN ---
+            ctx.save();
+            ctx.translate(-34, 6);
+
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.ellipse(-14, -14, 18, 15, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-22, -23);
+            ctx.lineTo(-8, -20);
+            ctx.stroke();
+
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.roundRect(-6, -24, 18, 20, 7);
+            ctx.fill();
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-6, -12, 18, 4);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(3, -13, 5, 6);
+
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(4, -29, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(6, -26, 7, 0, Math.PI);
+            ctx.arc(1, -25, 5, 0, Math.PI);
+            ctx.fill();
+
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(-3, -33);
+            ctx.lineTo(11, -33);
+            ctx.lineTo(-4 + Math.sin(player.gallopPhase) * 2, -43);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(-4, -35, 16, 4.5, 2);
+            ctx.arc(-5 + Math.sin(player.gallopPhase) * 2, -43, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            const sleighGrad = ctx.createLinearGradient(0, -18, 0, 12);
+            sleighGrad.addColorStop(0, '#ef4444');
+            sleighGrad.addColorStop(0.5, '#b91c1c');
+            sleighGrad.addColorStop(1, '#7f1d1d');
+            ctx.fillStyle = sleighGrad;
+            ctx.beginPath();
+            ctx.moveTo(-32, -16);
+            ctx.quadraticCurveTo(-28, 6, -12, 8);
+            ctx.lineTo(18, 8);
+            ctx.quadraticCurveTo(28, 6, 26, -8);
+            ctx.quadraticCurveTo(16, -6, 10, -2);
+            ctx.lineTo(-14, -2);
+            ctx.quadraticCurveTo(-22, -12, -32, -16);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-34, 14);
+            ctx.lineTo(24, 14);
+            ctx.quadraticCurveTo(35, 14, 34, 4);
+            ctx.stroke();
+
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-18, 8);
+            ctx.lineTo(-18, 14);
+            ctx.moveTo(12, 8);
+            ctx.lineTo(12, 14);
+            ctx.stroke();
+
+            const lanternGlow = ctx.createRadialGradient(28, -5, 1, 28, -5, 16);
+            lanternGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+            lanternGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = lanternGlow;
+            ctx.beginPath();
+            ctx.arc(28, -5, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(28, -5, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            // --- PHẦN B: DÂY CƯƠNG VÀNG NỐI XE VỚI TUẦN LỘC ---
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(-12, -12);
+            ctx.quadraticCurveTo(12, -4 + Math.sin(player.gallopPhase) * 3, 34, -10);
+            ctx.stroke();
+
+            // --- PHẦN C: CHÚ TUẦN LỘC RUDOLPH PHI NƯỚC ĐẠI ---
+            ctx.save();
+            ctx.translate(42, 4);
+            const legSwing = Math.sin(player.gallopPhase) * 0.55;
+
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 4.2;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(-12, 4);
+            ctx.lineTo(-18 - legSwing * 12, 15);
+            ctx.lineTo(-22 - legSwing * 14, 22);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(10, 4);
+            ctx.lineTo(18 + legSwing * 14, 13);
+            ctx.lineTo(24 + legSwing * 16, 19);
+            ctx.stroke();
+
+            const deerGrad = ctx.createLinearGradient(0, -10, 0, 10);
+            deerGrad.addColorStop(0, '#b45309');
+            deerGrad.addColorStop(1, '#78350f');
+            ctx.fillStyle = deerGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 17, 9.5, -0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.ellipse(1, 5, 11, 3.5, 0, 0, Math.PI);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath();
+            ctx.arc(-17, -4, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.moveTo(10, -3);
+            ctx.lineTo(17, -17);
+            ctx.lineTo(24, -14);
+            ctx.lineTo(17, 2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(11, -5);
+            ctx.lineTo(19, -2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(19, -1, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath();
+            ctx.ellipse(22, -16, 8.5, 6, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(18, -21);
+            ctx.lineTo(13, -33);
+            ctx.moveTo(15, -27);
+            ctx.lineTo(19, -31);
+            ctx.moveTo(14, -30);
+            ctx.lineTo(9, -31);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(23, -17, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(23.5, -17.6, 0.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            const noseGlow = ctx.createRadialGradient(31, -15, 1, 31, -15, 14);
+            noseGlow.addColorStop(0, 'rgba(239, 68, 68, 0.95)');
+            noseGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.fillStyle = noseGlow;
+            ctx.beginPath();
+            ctx.arc(31, -15, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(30.5, -15, 3.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        // =========================================================================
+        // 7. VẬT PHẨM THƯỞNG (QUÀ, SAO) & CHƯỚNG NGẠI VẬT (BĂNG NHỌN, CÂY THÔNG)
+        // =========================================================================
+        function spawnEntities() {
+            const groundY = height - 68;
+
+            if (frameCount % 55 === 0) {
+                const isStar = Math.random() < 0.28;
+                const yPos = 75 + Math.random() * (groundY - 150);
+                collectibles.push({
+                    x: width + 40,
+                    y: yPos,
+                    r: isStar ? 18 : 19,
+                    type: isStar ? 'STAR' : 'GIFT',
+                    points: isStar ? 30 : 10,
+                    color: ['#ef4444', '#10b981', '#3b82f6', '#ec4899'][Math.floor(Math.random() * 4)],
+                    bob: Math.random() * Math.PI * 2
+                });
+            }
+
+            const spawnInterval = Math.max(62, Math.floor(96 - score * 0.04));
+            if (frameCount % spawnInterval === 0) {
+                const isTopIcicle = Math.random() < 0.48;
+                if (isTopIcicle) {
+                    const h = 95 + Math.random() * (height * 0.28);
+                    obstacles.push({
+                        x: width + 50,
+                        y: 0,
+                        w: 44,
+                        h: h,
+                        type: 'ICICLE'
+                    });
+                } else {
+                    const h = 105 + Math.random() * (height * 0.28);
+                    obstacles.push({
+                        x: width + 50,
+                        y: groundY - h,
+                        w: 52,
+                        h: h,
+                        type: 'TREE'
+                    });
+                }
+            }
+        }
+
+        function drawCollectible(item) {
+            item.bob += 0.08;
+            const y = item.y + Math.sin(item.bob) * 5;
+
+            ctx.save();
+            ctx.translate(item.x, y);
+
+            const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+            glow.addColorStop(0, item.type === 'STAR' ? 'rgba(253, 224, 71, 0.7)' : 'rgba(255, 255, 255, 0.45)');
+            glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, 28, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (item.type === 'STAR') {
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    const outerAngle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+                    const innerAngle = outerAngle + (2 * Math.PI) / 5;
+                    if (i === 0) ctx.moveTo(Math.cos(outerAngle) * 16, Math.sin(outerAngle) * 16);
+                    else ctx.lineTo(Math.cos(outerAngle) * 16, Math.sin(outerAngle) * 16);
+                    ctx.lineTo(Math.cos(innerAngle) * 7, Math.sin(innerAngle) * 7);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.roundRect(-14, -14, 28, 28, 6);
+                ctx.fill();
+
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillRect(-3, -14, 6, 28);
+                ctx.fillRect(-14, -3, 28, 6);
+
+                ctx.beginPath();
+                ctx.arc(-4, -15, 4, 0, Math.PI * 2);
+                ctx.arc(4, -15, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawObstacle(obs) {
+            ctx.save();
+            if (obs.type === 'ICICLE') {
+                const grad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.w, obs.h);
+                grad.addColorStop(0, '#bae6fd');
+                grad.addColorStop(0.5, '#38bdf8');
+                grad.addColorStop(1, '#0284c7');
+                ctx.fillStyle = grad;
+
+                ctx.beginPath();
+                ctx.moveTo(obs.x, 0);
+                ctx.lineTo(obs.x + obs.w, 0);
+                ctx.lineTo(obs.x + obs.w * 0.5, obs.h);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            } else {
+                const cx = obs.x + obs.w * 0.5;
+                const bottomY = obs.y + obs.h;
+
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(cx - 7, bottomY - 22, 14, 22);
+
+                const tiers = 3;
+                for (let i = 0; i < tiers; i++) {
+                    const tierBottom = bottomY - 18 - i * ((obs.h - 24) / tiers) * 0.78;
+                    const tierTop = tierBottom - ((obs.h - 20) / tiers) * 1.25;
+                    const halfW = (obs.w * 0.58) * (1 - i * 0.22);
+
+                    ctx.fillStyle = i % 2 === 0 ? '#065f46' : '#047857';
+                    ctx.beginPath();
+                    ctx.moveTo(cx - halfW, tierBottom);
+                    ctx.lineTo(cx, tierTop);
+                    ctx.lineTo(cx + halfW, tierBottom);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#f8fafc';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - halfW * 0.5, (tierBottom + tierTop) * 0.5);
+                    ctx.lineTo(cx, tierTop);
+                    ctx.lineTo(cx + halfW * 0.5, (tierBottom + tierTop) * 0.5);
+                    ctx.stroke();
+                }
+
+                const ornaments = [
+                    { dx: -10, dy: -35, c: '#ef4444' },
+                    { dx: 11, dy: -48, c: '#facc15' },
+                    { dx: -6, dy: -70, c: '#ec4899' }
+                ];
+                ornaments.forEach(o => {
+                    if (bottomY + o.dy > obs.y + 15) {
+                        ctx.fillStyle = o.c;
+                        ctx.beginPath();
+                        ctx.arc(cx + o.dx, bottomY + o.dy, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+            }
+            ctx.restore();
+        }
+
+        function createSparkleBurst(x, y, color) {
+            for (let i = 0; i < 14; i++) {
+                const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.3;
+                const speed = 1.8 + Math.random() * 3.5;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    color
+                });
+            }
+        }
+
+        // =========================================================================
+        // 8. VÒNG LẶP CẬP NHẬT & RENDER CHÍNH
+        // =========================================================================
+        function updateAndDraw(timestamp) {
+            frameCount++;
+            drawAuroraBackground(timestamp || 0);
+
+            for (let sf of snowflakes) {
+                sf.swayPhase += sf.swayFreq;
+                const swayX = Math.sin(sf.swayPhase) * sf.swayAmp;
+                const windBoost = gameState === 'PLAYING' ? gameSpeed * (0.14 + sf.layer * 0.09) : 0.15;
+
+                sf.x += sf.vx + swayX - windBoost;
+                sf.y += sf.vy;
+
+                if (sf.x < -20) sf.x = width + 20;
+                if (sf.x > width + 20) sf.x = -20;
+                if (sf.y > height + 15) {
+                    sf.y = -15;
+                    sf.x = Math.random() * (width + 60) - 30;
+                }
+
+                ctx.save();
+                ctx.fillStyle = `rgba(255, 255, 255, ${sf.alpha})`;
+                if (sf.layer === 2) {
+                    ctx.shadowColor = 'rgba(224, 242, 254, 0.75)';
+                    ctx.shadowBlur = 5;
+                }
+                ctx.beginPath();
+                ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (gameState === 'PLAYING') {
+                if (isPressing) {
+                    player.vy += player.lift;
+                    if (frameCount % 2 === 0) {
+                        particles.push({
+                            x: player.x - 52,
+                            y: player.y + 14 + (Math.random() - 0.5) * 8,
+                            vx: -gameSpeed * 0.7,
+                            vy: (Math.random() - 0.5) * 1.4,
+                            life: 0.9,
+                            color: '#fde047'
+                        });
+                    }
+                } else {
+                    player.vy += player.gravity;
+                }
+
+                player.vy = Math.max(-player.maxVy, Math.min(player.maxVy, player.vy));
+                player.y += player.vy;
+                player.tilt = Math.max(-0.35, Math.min(0.38, player.vy * 0.045));
+
+                const groundY = height - 68;
+                if (player.y < 34) {
+                    player.y = 34;
+                    player.vy = 0;
+                }
+                if (player.y + 20 >= groundY) {
+                    player.y = groundY - 20;
+                    endGame('Chạm mặt đất tuyết');
+                }
+
+                gameSpeed = Math.min(10.5, gameSpeed + 0.0009);
+                spawnEntities();
+
+                for (let i = collectibles.length - 1; i >= 0; i--) {
+                    const item = collectibles[i];
+                    item.x -= gameSpeed;
+                    drawCollectible(item);
+
+                    const dx = (player.x + 12) - item.x;
+                    const dy = player.y - item.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < player.radius + item.r + 12) {
+                        const earned = item.points * combo;
+                        score += earned;
+                        combo = Math.min(5, combo + 1);
+                        if (combo > maxCombo) maxCombo = combo;
+
+                        document.getElementById('hudScore').textContent = score;
+                        document.getElementById('hudCombo').textContent = `x${combo}`;
+
+                        playCollectSound(combo);
+                        createSparkleBurst(item.x, item.y, item.type === 'STAR' ? '#facc15' : '#6ee7b7');
+                        floatingTexts.push({
+                            x: item.x,
+                            y: item.y - 10,
+                            text: `+${earned}`,
+                            life: 1
+                        });
+
+                        collectibles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (item.x < -50) {
+                        combo = 1;
+                        document.getElementById('hudCombo').textContent = 'x1';
+                        collectibles.splice(i, 1);
+                    }
+                }
+
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    const obs = obstacles[i];
+                    obs.x -= gameSpeed;
+                    drawObstacle(obs);
+
+                    const hitBoxX = player.x - 24;
+                    const hitBoxY = player.y - 14;
+                    const hitBoxW = 68;
+                    const hitBoxH = 26;
+
+                    const obsPadX = obs.x + 10;
+                    const obsPadW = obs.w - 20;
+                    const obsPadY = obs.type === 'ICICLE' ? obs.y : obs.y + 14;
+                    const obsPadH = obs.h - 14;
+
+                    const isColliding =
+                        hitBoxX < obsPadX + obsPadW &&
+                        hitBoxX + hitBoxW > obsPadX &&
+                        hitBoxY < obsPadY + obsPadH &&
+                        hitBoxY + hitBoxH > obsPadY;
+
+                    if (isColliding) {
+                        createSparkleBurst(player.x + 20, player.y, '#ef4444');
+                        endGame(obs.type === 'ICICLE' ? 'Va chạm nhũ băng' : 'Va chạm cây thông');
+                        break;
+                    }
+
+                    if (obs.x + obs.w < -60) {
+                        obstacles.splice(i, 1);
+                    }
+                }
+            } else {
+                player.x = width * 0.5;
+                player.y = height * 0.24 + Math.sin(frameCount * 0.03) * 14;
+                player.tilt = Math.cos(frameCount * 0.03) * 0.06;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.032;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3.2 * p.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 1.3;
+                ft.life -= 0.025;
+                if (ft.life <= 0) {
+                    floatingTexts.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = ft.life;
+                ctx.font = 'bold 20px Quicksand, sans-serif';
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.globalAlpha = 1;
+            }
+
+            drawRealisticSleighAndReindeer();
+
+            requestAnimationFrame(updateAndDraw);
+        }
+
+        // Khởi động khi tải trang xong
+        window.onload = function () {
+            resizeCanvas();
+            initEnvironment();
+            try {
+                const savedKey = localStorage.getItem(SESSION_STORAGE_KEY);
+                const db = getUsersDB();
+                if (savedKey && db[savedKey]) {
+                    currentUser = db[savedKey];
+                    openLobby();
+                }
+            } catch (e) {}
+
+            requestAnimationFrame(updateAndDraw);
+        };
+    </script>
+</body>
+</html>
