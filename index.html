@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
-    
+
     <style>
         * {
             box-sizing: border-box;
@@ -369,7 +369,7 @@
          * Khi người chơi bấm nút "CHƠI NGAY", bản nhạc này sẽ tự động phát từ đầu!
          * =========================================================================
          */
-        const CUSTOM_MUSIC_URL = "snaptik.vn_7310806291016846599 (1).mp3"; // <-- DÁN LINK NHẠC MP3 CỦA BẠN VÀO ĐÂY
+        const CUSTOM_MUSIC_URL = "snaptik.vn_7310806291016846599 (1).mp3";
 
         // =========================================================================
         // 2. HỆ THỐNG ÂM THANH & NHẠC NỀN
@@ -383,33 +383,40 @@
         let isMuted = false;
 
         function initAudioContext() {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) {
-                    audioCtx = new AudioContext();
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioCtx = new AudioContext();
+                    }
                 }
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.warn("Không thể khởi tạo AudioContext:", e);
             }
         }
 
-        // Phát nhạc nền từ đầu mỗi khi ấn "CHƠI NGAY"
         function playBackgroundMusic(restart = false) {
             if (isMuted) return;
             initAudioContext();
             if (CUSTOM_MUSIC_URL && CUSTOM_MUSIC_URL.trim() !== "") {
                 if (restart) {
-                    bgMusicEl.currentTime = 0;
+                    try {
+                        bgMusicEl.currentTime = 0;
+                    } catch (e) {}
                 }
                 bgMusicEl.play().catch((err) => {
-                    console.warn("Trình duyệt chặn tự động phát hoặc link nhạc chưa hợp lệ:", err);
+                    console.warn("Trình duyệt chặn tự động phát hoặc file nhạc chưa có sẵn:", err);
                 });
             }
         }
 
         function stopBackgroundMusic() {
-            bgMusicEl.pause();
+            try {
+                bgMusicEl.pause();
+            } catch (e) {}
         }
 
         function toggleAudio() {
@@ -417,7 +424,7 @@
             const icon = document.getElementById('musicIcon');
             if (isMuted) {
                 icon.textContent = '🔇';
-                bgMusicEl.pause();
+                stopBackgroundMusic();
             } else {
                 icon.textContent = '🔊';
                 initAudioContext();
@@ -427,60 +434,61 @@
             }
         }
 
-        // Hiệu ứng âm thanh chuông ăn quà bằng Web Audio API
         function playCollectSound(combo = 1) {
             if (isMuted) return;
             initAudioContext();
             if (!audioCtx) return;
 
-            const now = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'triangle';
-            const baseFreq = Math.min(1200, 580 + combo * 45);
-            osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                const baseFreq = Math.min(1200, 580 + combo * 45);
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
 
-            gain.gain.setValueAtTime(0.16, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now);
-            osc.stop(now + 0.19);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            } catch (e) {}
         }
 
-        // Hiệu ứng âm thanh va chạm
         function playCrashSound() {
             if (isMuted) return;
             initAudioContext();
             if (!audioCtx) return;
 
-            const now = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(190, now);
-            osc.frequency.exponentialRampToValueAtTime(48, now + 0.35);
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(48, now + 0.35);
 
-            gain.gain.setValueAtTime(0.24, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
 
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now);
-            osc.stop(now + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } catch (e) {}
         }
 
         // =========================================================================
         // 3. QUẢN LÝ TÀI KHOẢN, NHẬT KÝ TÀI KHOẢN & BẢNG XẾP HẠNG CHUNG
         // =========================================================================
-        const DB_STORAGE_KEY = 'santa_aurora_users_v2';
-        const SESSION_STORAGE_KEY = 'santa_aurora_session_v2';
-        const ACCOUNT_LOGS_STORAGE_KEY = 'santa_aurora_account_logs_v1';
+        const DB_STORAGE_KEY = 'santa_aurora_users_v3';
+        const SESSION_STORAGE_KEY = 'santa_aurora_session_v3';
+        const ACCOUNT_LOGS_STORAGE_KEY = 'santa_aurora_account_logs_v3';
 
-        // Dán URL Firebase Realtime Database vào đây nếu muốn nhiều điện thoại/máy tính thấy bảng xếp hạng của nhau
-        // Ví dụ: "https://chuyen-xe-tuan-loc-default-rtdb.asia-southeast1.firebasedatabase.app"
+        // Dán URL Firebase Realtime Database vào đây nếu muốn đồng bộ bảng xếp hạng giữa nhiều thiết bị
         const SHARED_LEADERBOARD_API = "";
 
         let currentUser = null;
@@ -488,38 +496,15 @@
         function getUsersDB() {
             try {
                 const raw = localStorage.getItem(DB_STORAGE_KEY);
-                if (raw) return JSON.parse(raw);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
             } catch (e) {}
 
-            // Dữ liệu mẫu ban đầu để Bảng Vàng sinh động ngay từ đầu
-            const initialDB = {
-                'bac_cuc_pro': {
-                    key: 'bac_cuc_pro',
-                    displayName: 'Bắc Cực Pro',
-                    pin: '1225',
-                    hasPlayed: true,
-                    score: 480,
-                    playedAt: '24/12'
-                },
-                'tuan_loc_bay': {
-                    key: 'tuan_loc_bay',
-                    displayName: 'Tuần Lộc Đỏ',
-                    pin: '2026',
-                    hasPlayed: true,
-                    score: 340,
-                    playedAt: '24/12'
-                },
-                'tuyet_nhi': {
-                    key: 'tuyet_nhi',
-                    displayName: 'Công Chúa Tuyết',
-                    pin: '0000',
-                    hasPlayed: true,
-                    score: 210,
-                    playedAt: '25/12'
-                }
-            };
-            saveUsersDB(initialDB);
-            return initialDB;
+            const emptyDB = {};
+            saveUsersDB(emptyDB);
+            return emptyDB;
         }
 
         function saveUsersDB(db) {
@@ -528,7 +513,6 @@
             } catch (e) {}
         }
 
-        // --- HỆ THỐNG LƯU NHẬT KÝ CHƠI CỦA TỪNG TÀI KHOẢN ---
         function getAllAccountLogsMap() {
             try {
                 const raw = localStorage.getItem(ACCOUNT_LOGS_STORAGE_KEY);
@@ -638,7 +622,6 @@
             modal.classList.remove('hidden');
         }
 
-        // --- HỆ THỐNG LƯU & ĐỒNG BỘ ĐIỂM LÊN BẢNG XẾP HẠNG CHUNG ---
         async function saveScoreToSharedLeaderboard(userObj, finalScore) {
             if (!userObj) return;
 
@@ -654,7 +637,6 @@
                 updatedAt: Date.now()
             };
 
-            // 1. Lưu vào bộ nhớ chung trên trình duyệt hiện tại
             const db = getUsersDB();
             db[userObj.key] = {
                 ...(db[userObj.key] || {}),
@@ -663,7 +645,6 @@
             saveUsersDB(db);
             currentUser = db[userObj.key];
 
-            // 2. Đồng bộ lên Bảng Xếp Hạng Online nếu có cấu hình SHARED_LEADERBOARD_API
             if (SHARED_LEADERBOARD_API && SHARED_LEADERBOARD_API.trim() !== "") {
                 const baseUrl = SHARED_LEADERBOARD_API.replace(/\/+$/, "");
                 try {
@@ -734,14 +715,12 @@
             const db = getUsersDB();
 
             if (db[key]) {
-                // Đăng nhập tài khoản đã có
                 if (db[key].pin && db[key].pin !== pin) {
                     showAuthMessage('Tài khoản này đã tồn tại nhưng sai Mã PIN!');
                     return;
                 }
                 currentUser = db[key];
             } else {
-                // Đăng ký tài khoản mới
                 currentUser = {
                     key: key,
                     displayName: rawName,
@@ -822,7 +801,7 @@
             document.getElementById('totalPlayersCount').textContent = list.length;
 
             if (list.length === 0) {
-                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">Chưa có tay đua nào hoàn thành chuyến bay. Hãy là người đầu tiên!</div>`;
+                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">Chưa có người chơi nào ghi điểm trên Bảng Vàng. Hãy là người đầu tiên!</div>`;
                 return;
             }
 
@@ -895,8 +874,7 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
-        // Trạng thái game
-        let gameState = 'AUTH'; // 'AUTH' | 'LOBBY' | 'PLAYING' | 'GAMEOVER'
+        let gameState = 'AUTH';
         let score = 0;
         let combo = 1;
         let maxCombo = 1;
@@ -904,7 +882,6 @@
         let frameCount = 0;
         let isPressing = false;
 
-        // Đối tượng Xe Tuần Lộc của người chơi
         const player = {
             x: 130,
             y: height * 0.45,
@@ -917,7 +894,6 @@
             gallopPhase: 0
         };
 
-        // Danh sách vật phẩm, chướng ngại vật, hạt tuyết & hiệu ứng
         let collectibles = [];
         let obstacles = [];
         let particles = [];
@@ -988,7 +964,6 @@
         }
         initEnvironment();
 
-        // Điều khiển cảm ứng & bàn phím
         function setPressState(state) {
             isPressing = state;
         }
@@ -1021,7 +996,6 @@
         }, { passive: false });
         window.addEventListener('touchend', () => setPressState(false));
 
-        // Bắt đầu lượt chơi duy nhất
         function startGame() {
             if (!currentUser) return;
             const db = getUsersDB();
@@ -1030,10 +1004,8 @@
                 return;
             }
 
-            // Phát nhạc nền ngay khi bấm "CHƠI NGAY"
             playBackgroundMusic(true);
 
-            // Khóa ngay lượt chơi để đảm bảo giới hạn nghiêm ngặt 1 lần chơi
             if (db[currentUser.key]) {
                 db[currentUser.key].hasPlayed = true;
                 db[currentUser.key].playedAt = new Date().toLocaleDateString('vi-VN', {
@@ -1044,7 +1016,6 @@
                 currentUser.hasPlayed = true;
             }
 
-            // Đặt lại thông số ván chơi
             score = 0;
             combo = 1;
             maxCombo = 1;
@@ -1081,7 +1052,6 @@
 
             const finalScore = Math.floor(score);
 
-            // 1. Lưu điểm lên Bảng Xếp Hạng chung & ghi nhật ký của tài khoản
             if (currentUser) {
                 await saveScoreToSharedLeaderboard(currentUser, finalScore);
 
@@ -1094,7 +1064,6 @@
                 );
             }
 
-            // 2. Lấy Bảng Xếp Hạng mới nhất để hiển thị thứ hạng của tài khoản
             const leaderboard = await fetchSharedLeaderboard();
             const rank = currentUser
                 ? leaderboard.findIndex(u => u.key === currentUser.key) + 1
@@ -1252,7 +1221,6 @@
             const scale = width < 550 ? 0.78 : 0.95;
             ctx.scale(scale, scale);
 
-            // --- PHẦN A: CỖ XE TRƯỢT TUYẾT CỔ ĐIỂN ---
             ctx.save();
             ctx.translate(-34, 6);
 
@@ -1352,7 +1320,6 @@
 
             ctx.restore();
 
-            // --- PHẦN B: DÂY CƯƠNG VÀNG NỐI XE VỚI TUẦN LỘC ---
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
@@ -1360,7 +1327,6 @@
             ctx.quadraticCurveTo(12, -4 + Math.sin(player.gallopPhase) * 3, 34, -10);
             ctx.stroke();
 
-            // --- PHẦN C: CHÚ TUẦN LỘC RUDOLPH PHI NƯỚC ĐẠI ---
             ctx.save();
             ctx.translate(42, 4);
             const legSwing = Math.sin(player.gallopPhase) * 0.55;
@@ -1817,7 +1783,6 @@
             requestAnimationFrame(updateAndDraw);
         }
 
-        // Khởi động khi tải trang xong
         window.onload = function () {
             resizeCanvas();
             initEnvironment();
